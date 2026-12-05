@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LimitLab — калькулятор границь</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/13.2.0/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/nerdamer/1.1.13/nerdamer.core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/nerdamer/1.1.13/Calculus.min.js"></script>
+<style>
+:root{--bg:#f3f5fa;--panel:#fff;--text:#182033;--muted:#667085;--line:#e3e7ef;--accent:#5267e8;--soft:#eef0ff;--good:#13845b;--bad:#c43d50;--shadow:0 12px 34px #17255412}
+.dark{--bg:#111522;--panel:#1b2232;--text:#edf1ff;--muted:#a3aec4;--line:#30394d;--accent:#91a0ff;--soft:#29304b;--good:#55d6a2;--bad:#ff8291;--shadow:0 12px 34px #0004}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;transition:.2s}
+.wrap{max-width:1000px;margin:auto;padding:24px 16px 50px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+.brand{font-size:23px;font-weight:800;letter-spacing:-.7px}.brand span{color:var(--accent)}button,input,select{font:inherit}
+button{border:0;border-radius:11px;padding:10px 14px;background:var(--soft);color:var(--text);cursor:pointer;font-weight:650}
+button.primary{background:var(--accent);color:white}button:hover{filter:brightness(.97)}button:disabled{opacity:.5;cursor:wait}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow);margin-bottom:16px}
+h1{font-size:25px;margin:0 0 5px}h2{font-size:17px;margin:0 0 13px}.muted{color:var(--muted)}.small{font-size:13px}
+.grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}.field label{display:block;font-weight:700;font-size:13px;margin-bottom:6px}
+input,select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:12px;outline:none}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.examples{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.examples button{font-size:12px;padding:7px 10px}
+.result{font-size:27px;font-weight:800;overflow-wrap:anywhere;margin:7px 0}.result.good{color:var(--good)}.result.bad{color:var(--bad)}
+.columns{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}.box{border:1px solid var(--line);border-radius:13px;padding:14px;margin-top:12px}.box h3{font-size:14px;margin:0 0 8px}
+.steps{padding-left:20px;margin:8px 0}.steps li{margin:7px 0}.pill{display:inline-block;padding:4px 8px;border-radius:30px;background:var(--soft);font-size:12px;font-weight:700}
+canvas{width:100%;height:250px;display:block;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tab.active{background:var(--accent);color:white}
+.hidden{display:none!important}.history-item{padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}.history-item:last-child{border:0}
+.history-item button{padding:6px 9px;font-size:12px}.notice{background:var(--soft);padding:11px 13px;border-radius:11px;margin-top:12px;color:var(--muted);font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+@media(max-width:720px){.grid{grid-template-columns:1fr 1fr}.grid .wide{grid-column:1/-1}.columns{grid-template-columns:1fr}.panel{padding:16px}.wrap{padding:16px 12px 35px}.result{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="top"><div class="brand">Limit<span>Lab</span> <span class="pill">BETA</span></div><button id="themeBtn">🌙 Тема</button></div>
+ <div class="panel">
+  <h1>Калькулятор границь функцій</h1>
+  <div class="muted">Обчислює границю чисельно та, коли можливо, символічно.</div>
+  <div class="grid" style="margin-top:18px">
+   <div class="field wide"><label for="fx">Функція f(x)</label><input id="fx" value="(x^2-1)/(x-1)" placeholder="Наприклад: (x^2-1)/(x-1)"></div>
+   <div class="field"><label for="point">Точка x →</label><input id="point" value="1" placeholder="1, 0, inf, -inf"></div>
+   <div class="field"><label for="direction">Напрямок</label><select id="direction"><option value="both">З обох боків</option><option value="left">Зліва (x → a−)</option><option value="right">Справа (x → a+)</option></select></div>
+  </div>
+  <div class="actions"><button class="primary" id="calcBtn">Обчислити границю</button><button id="clearBtn">Очистити</button><button id="copyBtn" disabled>Копіювати результат</button></div>
+  <div class="examples">
+   <button data-f="(x^2-1)/(x-1)" data-a="1">0/0: скорочення</button>
+   <button data-f="sin(x)/x" data-a="0">sin(x)/x</button>
+   <button data-f="1/x" data-a="0">Нескінченність</button>
+   <button data-f="(1+1/x)^x" data-a="inf">x → ∞</button>
+   <button data-f="(x^2+3*x+2)/(x+1)" data-a="-1">Розклад на множники</button>
+  </div>
+ </div>
+ <div class="columns">
+  <div class="panel">
+   <h2>Результат</h2>
+   <div id="result" class="result">Очікує обчислення</div>
+   <div id="status" class="muted small">Введіть функцію та точку наближення.</div>
+   <div class="box"><h3>Пояснення обчислення</h3><ol class="steps" id="steps"><li>Після натискання кнопки тут з’являться результати перевірки.</li></ol></div>
+   <div class="box"><h3>Чисельні значення поблизу точки</h3><div id="samples" class="small muted">—</div></div>
+   <div class="notice">Важливо: чисельний метод є наближеним. Для складних функцій або точок розриву результат потрібно перевіряти окремо.</div>
+  </div>
+  <div class="panel">
+   <h2>Графік функції</h2>
+   <canvas id="graph" width="700" height="360"></canvas>
+   <div class="muted small" id="graphNote" style="margin-top:8px">Графік доступний для скінченної точки.</div>
+   <div class="box"><h3>Історія</h3><div id="history" class="small muted">Поки що порожньо.</div><button id="clearHistory" style="margin-top:10px">Очистити історію</button></div>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="tabs"><button class="tab active" data-tab="theory">Коротка теорія</button><button class="tab" data-tab="syntax">Як вводити функції</button></div>
+  <div id="theory"><h2>Що таке границя?</h2><p>Границя функції — це значення, до якого наближається f(x), коли x наближається до заданої точки.</p><p><b>Односторонні границі:</b> зліва — x → a−, справа — x → a+. Якщо вони рівні, двостороння границя існує.</p><p><b>Невизначеність 0/0</b> сама по собі не є відповіддю. Часто потрібно розкласти вираз на множники, скоротити або використати відому границю.</p></div>
+  <div id="syntax" class="hidden"><h2>Синтаксис</h2><p>Множення вводьте через <b>*</b>: 2*x. Степінь — через <b>^</b>: x^2.</p><p>Функції: sin(x), cos(x), tan(x), sqrt(x), log(x), exp(x), abs(x). Для нескінченності в точці введіть <b>inf</b> або <b>-inf</b>.</p><p>Десяткові числа вводьте через крапку.</p></div>
+ </div>
+ <footer>LimitLab • Працює у браузері. Для символічних обчислень потрібне підключення до інтернету.</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let lastOutput='';
+function setTheme(dark){document.body.classList.toggle('dark',dark);$('themeBtn').textContent=dark?'☀️ Світла тема':'🌙 Темна тема';localStorage.setItem('ll_theme',dark?'dark':'light')}
+setTheme(localStorage.getItem('ll_theme')==='dark');
+$('themeBtn').onclick=()=>setTheme(!document.body.classList.contains('dark'));
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('theory').classList.toggle('hidden',b.dataset.tab!=='theory');$('syntax').classList.toggle('hidden',b.dataset.tab!=='syntax')});
+function cleanPoint(s){s=s.trim().toLowerCase();if(s==='inf'||s==='+inf'||s==='∞')return Infinity;if(s==='-inf'||s==='-∞')return -Infinity;const n=Number(s);if(!Number.isFinite(n))throw Error('Точка має бути числом або inf / -inf.');return n}
+function evalAt(expr,x){return math.evaluate(expr,{x})}
+function fmt(v){if(v===Infinity)return '+∞';if(v===-Infinity)return '−∞';if(Number.isNaN(v))return 'не визначено';if(typeof v==='number'&&!Number.isFinite(v))return v>0?'+∞':'−∞';if(typeof v==='number')return Number(v.toPrecision(10)).toString();return String(v)}
+function numericSide(expr,a,side){
+ let vals=[], hs=[1e-1,5e-2,1e-2,5e-3,1e-3,5e-4,1e-4,5e-5,1e-5,1e-6,1e-7,1e-8];
+ if(!Number.isFinite(a)){let xs=[10,20,50,100,200,500,1000,2000,5000,10000,1e5,1e6];if(a<0)xs=xs.map(x=>-x);for(const x of xs){try{let y=evalAt(expr,x);if(typeof y==='number'&&Number.isFinite(y))vals.push({x,y})}catch{}}}
+ else for(const h of hs){let x=a+(side==='left'?-h:h);try{let y=evalAt(expr,x);if(typeof y==='number'&&Number.isFinite(y)&&Math.abs(y)<1e14)vals.push({x,y})}catch{}}
+ if(!vals.length)return {value:null,vals};
+ const tail=vals.slice(-5).map(v=>v.y), avg=tail.reduce((s,v)=>s+v,0)/tail.length;
+ const spread=Math.max(...tail)-Math.min(...tail), scale=Math.max(1,Math.abs(avg));
+ if(tail.length>=3&&spread/scale<0.015)return {value:avg,vals};
+ const abs=tail.map(Math.abs),sameSign=tail.every(v=>Math.sign(v)===Math.sign(tail[0]));
+ if(sameSign&&abs.length>=3&&abs[abs.length-1]>abs[0]*30&&abs[abs.length-1]>1e5)return {value:tail[0]>0?Infinity:-Infinity,vals};
+ if(sameSign&&abs.length>=3&&abs[abs.length-1]<abs[0]/30&&abs[0]>1)return {value:0,vals};
+ return {value:null,vals};
+}
+function symbolic(expr,a){
+ if(typeof nerdamer==='undefined')return null;
+ try{
+  const point= a===Infinity?'Infinity':a===-Infinity?'-Infinity':String(a);
+  let out=nerdamer(`limit(${expr},x,${point})`).toString();
+  if(out && out!=='undefined' && !out.includes('limit('))return out;
+ }catch{}
+ try{let simp=nerdamer(expr).simplify().toString();if(Number.isFinite(a)){let sub=nerdamer(simp).evaluate({x:String(a)}).toString();if(sub!=='NaN'&&sub!=='Infinity'&&sub!=='-Infinity')return sub;} }catch{}
+ return null;
+}
+function drawGraph(expr,a){
+ const c=$('graph'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);
+ if(!Number.isFinite(a)){ $('graphNote').textContent='Для x → ±∞ графік не будується.';return}
+ let span=Math.max(5,Math.abs(a)*.8),xmin=a-span,xmax=a+span,pts=[];
+ for(let i=0;i<=500;i++){let x=xmin+(xmax-xmin)*i/500;try{let y=evalAt(expr,x);if(typeof y==='number'&&Number.isFinite(y)&&Math.abs(y)<1e6)pts.push({x,y})}catch{}}
+ if(pts.length<2){$('graphNote').textContent='Не вдалося побудувати графік для цього виразу.';return}
+ let ys=pts.map(p=>p.y).sort((a,b)=>a-b),lo=ys[Math.floor(ys.length*.05)],hi=ys[Math.floor(ys.length*.95)];if(lo===hi){lo-=1;hi+=1}let pad=(hi-lo)*.15;lo-=pad;hi+=pad;
+ const X=x=>((x-xmin)/(xmax-xmin))*w,Y=y=>h-((y-lo)/(hi-lo))*h;
+ ctx.strokeStyle=getComputedStyle(document.body).getPropertyValue('--line');ctx.lineWidth=1;
+ for(let i=1;i<5;i++){ctx.beginPath();ctx.moveTo(0,h*i/5);ctx.lineTo(w,h*i/5);ctx.stroke();ctx.beginPath();ctx.moveTo(w*i/5,0);ctx.lineTo(w*i/5,h);ctx.stroke()}
+ ctx.strokeStyle=getComputedStyle(document.body).getPropertyValue('--accent');ctx.lineWidth=2;ctx.beginPath();let started=false,prev=null;
+ for(const p of pts){let px=X(p.x),py=Y(p.y);if(prev&&Math.abs(py-prev)>h*.35){ctx.stroke();ctx.beginPath();started=false}if(!started){ctx.moveTo(px,py);started=true}else ctx.lineTo(px,py);prev=py}ctx.stroke();
+ if(a>=xmin&&a<=xmax){ctx.setLineDash([5,5]);ctx.strokeStyle='#d97706';ctx.beginPath();ctx.moveTo(X(a),0);ctx.lineTo(X(a),h);ctx.stroke();ctx.setLineDash([])}
+ $('graphNote').textContent=`Діапазон x: ${fmt(xmin)} … ${fmt(xmax)}. Вертикальний масштаб обрізано за крайніми значеннями для читабельності.`;
+}
+function addHistory(item){let arr=JSON.parse(localStorage.getItem('ll_history')||'[]');arr.unshift(item);arr=arr.slice(0,8);localStorage.setItem('ll_history',JSON.stringify(arr));renderHistory()}
+function renderHistory(){let arr=JSON.parse(localStorage.getItem('ll_history')||'[]');$('history').innerHTML=arr.length?arr.map((v,i)=>`<div class="history-item"><span><b>${escapeHtml(v.expr)}</b><br><span class="muted">x→${escapeHtml(v.point)} = ${escapeHtml(v.result)}</span></span><button data-i="${i}">Відкрити</button></div>`).join(''):'Поки що порожньо.';document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{let v=arr[+b.dataset.i];$('fx').value=v.expr;$('point').value=v.point;calculate()})}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function calculate(){
+ const expr=$('fx').value.trim(),ptext=$('point').value.trim(),dir=$('direction').value;
+ if(!expr){$('status').textContent='Введіть функцію.';return}
+ $('calcBtn').disabled=true;$('result').textContent='Обчислення…';$('result').className='result';$('steps').innerHTML='';$('samples').textContent='—';
+ try{
+  const a=cleanPoint(ptext);math.parse(expr);
+  const steps=[];steps.push(`Досліджуємо границю функції f(x) = ${expr} при x → ${ptext}.`);
+  let at='не перевірено';if(Number.isFinite(a)){try{at=fmt(evalAt(expr,a))}catch{at='не визначено (можливий розрив або ділення на нуль)'}steps.push(`Пряма підстановка: f(${fmt(a)}) = ${at}.`)}
+  const sym=symbolic(expr,a);if(sym)steps.push(`Символічний розрахунок: ${sym}.`);
+  let L=dir==='right'?null:numericSide(expr,a,'left'),R=dir==='left'?null:numericSide(expr,a,'right');
+  const chosen=dir==='left'?L:dir==='right'?R:null;
+  let answer='Не вдалося надійно визначити',status='Чисельний метод не дав стабільного результату.';
+  if(chosen){if(chosen.value!==null){answer=fmt(chosen.value);status=dir==='left'?'Одностороння границя зліва.':'Одностороння границя справа.'}}
+  else if(L&&R&&L.value!==null&&R.value!==null){
+    if((L.value===Infinity&&R.value===Infinity)||(L.value===-Infinity&&R.value===-Infinity)||Math.abs(L.value-R.value)<1e-5*Math.max(1,Math.abs(L.value),Math.abs(R.value))){answer=fmt(L.value===Infinity||L.value===-Infinity?L.value:(L.value+R.value)/2);status='Ліва та права чисельні оцінки узгоджуються.'}
+    else{answer='Границя не існує (односторонні оцінки різні)';status=`Зліва: ${fmt(L.value)}, справа: ${fmt(R.value)}.`}
+  }else if(sym){answer=sym;status='Відповідь отримана символічним методом; чисельна перевірка може бути нестабільною.'}
+  if(!sym&&Number.isFinite(a)&&at==='0')steps.push('У точці виникає невизначеність або розрив. Перевірте можливість розкладання на множники чи використання відомих границь.');
+  if(L&&L.vals.length)steps.push(`Наближення зліва: ${L.vals.slice(-3).map(v=>fmt(v.y)).join(', ')}.`);
+  if(R&&R.vals.length)steps.push(`Наближення справа: ${R.vals.slice(-3).map(v=>fmt(v.y)).join(', ')}.`);
+  steps.push('Порівняйте ліву та праву границі: двостороння границя існує лише тоді, коли вони рівні.');
+  $('result').textContent=answer;$('result').className='result '+(answer.includes('не існує')?'bad':'good');$('status').textContent=status;$('steps').innerHTML=steps.map(s=>`<li>${escapeHtml(s)}</li>`).join('');
+  const rows=[];if(L)rows.push('Зліва: '+(L.vals.slice(-4).map(v=>fmt(v.y)).join(' → ')||'немає значень'));if(R)rows.push('Справа: '+(R.vals.slice(-4).map(v=>fmt(v.y)).join(' → ')||'немає значень'));$('samples').textContent=rows.join(' | ')||'Немає чисельних значень.';
+  drawGraph(expr,a);lastOutput=`f(x)=${expr}; x→${ptext}; напрямок=${dir}; результат=${answer}; ${status}`;$('copyBtn').disabled=false;addHistory({expr,point:ptext,result:answer});
+ }catch(e){$('result').textContent='Помилка';$('result').className='result bad';$('status').textContent=e.message||'Перевірте введений вираз.';$('steps').innerHTML='<li>Перевірте правильність запису функції та точки.</li>'}
+ finally{$('calcBtn').disabled=false}
+}
+$('calcBtn').onclick=calculate;
+$('clearBtn').onclick=()=>{$('fx').value='';$('point').value='';$('result').textContent='Очікує обчислення';$('status').textContent='Введіть функцію та точку наближення.';$('steps').innerHTML='';$('samples').textContent='—';lastOutput='';$('copyBtn').disabled=true;drawGraph('x',0)};
+$('copyBtn').onclick=async()=>{if(lastOutput){try{await navigator.clipboard.writeText(lastOutput);$('copyBtn').textContent='Скопійовано ✓';setTimeout(()=>$('copyBtn').textContent='Копіювати результат',1300)}catch{$('status').textContent='Браузер не дозволив копіювання.'}}};
+document.querySelectorAll('.examples button').forEach(b=>b.onclick=()=>{$('fx').value=b.dataset.f;$('point').value=b.dataset.a;calculate()});
+$('clearHistory').onclick=()=>{localStorage.removeItem('ll_history');renderHistory()};
+renderHistory();drawGraph('x',0);
+</script>
+</body>
+</html>
